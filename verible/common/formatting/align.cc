@@ -326,6 +326,7 @@ struct AlignedColumnConfiguration {
   const SyntaxTreeLeaf *leaf = GetLeftmostLeaf(symbol);
   // It is possible for a node to be empty, in which case, ignore.
   if (leaf == nullptr) return nullptr;
+  VLOG(2) << "leaf: " << leaf->get();
   if (parent_column->Parent() != nullptr && parent_column->Children().empty()) {
     // Starting token of a column and its first subcolumn must be the same.
     // (subcolumns overlap their parent column).
@@ -345,6 +346,40 @@ struct AlignedColumnConfiguration {
     VLOG(2) << "reserving new column for " << TreePathFormatter(path) << " at "
             << TreePathFormatter(column_path);
   }
+  return &parent_column->Children().back();
+}
+
+/* static */ ColumnPositionTree *
+ColumnSchemaScanner::ReserveNewColumnsForChildren(
+    ColumnPositionTree *parent_column, const Symbol &symbol,
+    const AlignmentColumnProperties &properties, const SyntaxTreePath &path) {
+  CHECK_NOTNULL(parent_column);
+  // The path helps establish a total ordering among all desired alignment
+  // points, given that they may come from optional or repeated language
+  // constructs.
+
+  const SyntaxTreeLeaf *leaf = GetLeftmostLeaf(symbol);
+  // It is possible for a node to be empty, in which case, ignore.
+  if (leaf == nullptr) return nullptr;
+  VLOG(2) << "leaf: " << leaf->get();
+  if (parent_column->Parent() != nullptr && parent_column->Children().empty()) {
+    // Starting token of a column and its first subcolumn must be the same.
+    // (subcolumns overlap their parent column).
+    CHECK_EQ(parent_column->Value().starting_token, leaf->get());
+  }
+  // It's possible the previous cell's path was intentionally altered
+  // to effectively fuse it with the cell that is about to be added.
+  // When this occurs, take the (previous) leftmost token, and suppress
+  // adding a new column.
+
+  parent_column->Children().emplace_back(
+      ColumnPositionEntry{path, leaf->get(), properties});
+  const auto &column = parent_column->Children().back();
+  ColumnsTreePath column_path;
+  verible::Path(column, column_path);
+  VLOG(2) << "reserving new column for " << TreePathFormatter(path) << " at "
+          << TreePathFormatter(column_path);
+
   return &parent_column->Children().back();
 }
 

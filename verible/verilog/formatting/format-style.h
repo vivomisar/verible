@@ -38,10 +38,25 @@ enum class AlignmentGroupBoundary {
   kBlankLinesAndSeparatorComments,
 };
 
+// Controls how begin/end blocks is formatted
+enum class BeginEndStyle {
+  // begin on same line
+  kAttach,
+  // begin on new line, no indentation
+  kBreak,
+  // begin on new line with indentation
+  kBreakIndent,
+};
+
 std::ostream &operator<<(std::ostream &, AlignmentGroupBoundary);
 bool AbslParseFlag(std::string_view text, AlignmentGroupBoundary *boundary,
                    std::string *error);
 std::string AbslUnparseFlag(const AlignmentGroupBoundary &boundary);
+
+std::ostream &operator<<(std::ostream &, BeginEndStyle);
+bool AbslParseFlag(std::string_view text, BeginEndStyle *style,
+                   std::string *error);
+std::string AbslUnparseFlag(const BeginEndStyle &style);
 
 // Style parameters that are specific to Verilog formatter
 struct FormatStyle : public verible::BasicFormatStyle {
@@ -127,6 +142,8 @@ struct FormatStyle : public verible::BasicFormatStyle {
   // Internal tests assume these are forced to kAlign.
   AlignmentPolicy distribution_items_alignment = AlignmentPolicy::kAlign;
 
+  BeginEndStyle begin_end_style = BeginEndStyle::kBreak;
+
   bool port_declarations_right_align_packed_dimensions = false;
   bool port_declarations_right_align_unpacked_dimensions = false;
 
@@ -148,6 +165,10 @@ struct FormatStyle : public verible::BasicFormatStyle {
 
   // Split with a \n end and else clauses
   bool wrap_end_else_clauses = false;
+  bool half_indent_begin = false;
+  bool spaces_in_parens = true;
+  bool indent_inside_module = false;
+  bool align_port_parens_right = true;
 
   // -- Note: When adding new fields, add them in format-style-init.cc
 

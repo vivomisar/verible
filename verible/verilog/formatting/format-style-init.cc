@@ -29,6 +29,7 @@
 using verible::AlignmentPolicy;
 using verible::IndentationStyle;
 using verilog::formatter::AlignmentGroupBoundary;
+using verilog::formatter::BeginEndStyle;
 
 // AlignmentGroupBoundary flag support.
 namespace verilog {
@@ -45,6 +46,30 @@ AlignmentGroupBoundaryNameMap() {
            AlignmentGroupBoundary::kBlankLinesAndSeparatorComments},
       });
   return kAlignmentGroupBoundaryNameMap;
+}
+
+static const verible::EnumNameMap<BeginEndStyle> &BeginEndStyleNameMap() {
+  static const verible::EnumNameMap<BeginEndStyle> kBeginEndStyleNameMap({
+      {"attach", BeginEndStyle::kAttach},
+      {"break", BeginEndStyle::kBreak},
+      {"break-indent", BeginEndStyle::kBreakIndent},
+  });
+  return kBeginEndStyleNameMap;
+}
+
+std::ostream &operator<<(std::ostream &stream, BeginEndStyle style) {
+  return BeginEndStyleNameMap().Unparse(style, stream);
+}
+
+bool AbslParseFlag(std::string_view text, BeginEndStyle *style,
+                   std::string *error) {
+  return BeginEndStyleNameMap().Parse(text, style, error, "BeginEndStyle");
+}
+
+std::string AbslUnparseFlag(const BeginEndStyle &style) {
+  std::ostringstream stream;
+  stream << style;
+  return stream.str();
 }
 
 std::ostream &operator<<(std::ostream &stream,
@@ -157,6 +182,24 @@ ABSL_FLAG(bool, port_declarations_right_align_unpacked_dimensions, false,
           "If true, unpacked dimensions in contexts with enabled alignment are "
           "aligned to the right.");
 
+ABSL_FLAG(bool, half_indent_begin, false,
+          "If true, when begin_end_style is break-indent begin indented with "
+          "half indentation_spaces and body indented with full "
+          "indentation_spaces. Otherwise there will be two indentation levels "
+          "for each.");
+
+ABSL_FLAG(bool, spaces_in_parens, true,
+          "If true, insert spaces around the body of the parentheses.");
+
+ABSL_FLAG(bool, indent_inside_module, false, "If true, indent module body.");
+
+ABSL_FLAG(bool, align_port_parens_right, true,
+          "If true, aligns the closing parentheses of named port connections "
+          "vertically.");
+
+ABSL_FLAG(BeginEndStyle, begin_end_style, BeginEndStyle::kBreak,
+          "Controls how begin/end blocks is formatted");
+
 // -- Deprecated flags. These were typos. Remove after 2022-01-01
 ABSL_RETIRED_FLAG(
     AlignmentPolicy, net_variable_alignment,  //
@@ -199,6 +242,11 @@ void InitializeFromFlags(FormatStyle *style) {
   STYLE_FROM_FLAG(compact_indexing_and_selections);
   STYLE_FROM_FLAG(wrap_end_else_clauses);
   STYLE_FROM_FLAG(alignment_group_boundary);
+  STYLE_FROM_FLAG(begin_end_style);
+  STYLE_FROM_FLAG(half_indent_begin);
+  STYLE_FROM_FLAG(spaces_in_parens);
+  STYLE_FROM_FLAG(indent_inside_module);
+  STYLE_FROM_FLAG(align_port_parens_right);
 
 #undef STYLE_FROM_FLAG
 }

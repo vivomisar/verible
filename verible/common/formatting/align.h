@@ -134,6 +134,38 @@ class ColumnSchemaScanner : public TreeContextPathVisitor {
     return ReserveNewColumn(parent_column, symbol, properties, subpath);
   }
 
+  static ColumnPositionTree *ReserveNewColumnsForChildren(
+      ColumnPositionTree *parent_column, const Symbol &symbol,
+      const AlignmentColumnProperties &properties, const SyntaxTreePath &path);
+  ColumnPositionTree *ReserveNewColumnsForChildren(
+      const Symbol &symbol, const AlignmentColumnProperties &properties,
+      const SyntaxTreePath &path) {
+    return ReserveNewColumnsForChildren(&sparse_columns_, symbol, properties,
+                                        path);
+  }
+
+  // Reserve a column using the current path as the key.
+  ColumnPositionTree *ReserveNewColumnsForChildren(
+      const Symbol &symbol, const AlignmentColumnProperties &properties,
+      int idx) {
+    SyntaxTreePath path_copy = Path();  // Копируем константную ссылку
+    path_copy.emplace_back(idx);        // Добавляем индекс
+    return ReserveNewColumnsForChildren(&sparse_columns_, symbol, properties,
+                                        path_copy);
+  }
+  // Reserve a subcolumn using subcolumn number appended to the parent's path
+  // as the key.
+  static ColumnPositionTree *ReserveNewColumnsForChildren(
+      ColumnPositionTree *parent_column, const Symbol &symbol,
+      const AlignmentColumnProperties &properties) {
+    CHECK_NOTNULL(parent_column);
+    const SyntaxTreePath::value_type subindex =
+        parent_column->Children().size();
+    const auto subpath = GetSubpath(parent_column->Value().path, {subindex});
+    return ReserveNewColumnsForChildren(parent_column, symbol, properties,
+                                        subpath);
+  }
+
  private:
   // Keeps track of unique positions where new columns are desired.
   // This is a tree root and its value is not actually used.

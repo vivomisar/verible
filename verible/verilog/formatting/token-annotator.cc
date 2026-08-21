@@ -157,6 +157,22 @@ static WithReason<int> SpacesRequiredBetween(
 
   if (left.format_token_enum == FormatTokenType::open_group ||
       right.format_token_enum == FormatTokenType::close_group) {
+    if (left.TokenEnum() == '(')
+      if (right.TokenEnum() == ')' || right.TokenEnum() == '*')
+        return {0,
+                "Prefer \"(foo)\" over \"( foo )\", \"[x]\" over \"[ x ]\", "
+                "and \"{y}\" over \"{ y }\"."};
+
+    if (left.TokenEnum() == '[' || right.TokenEnum() == ']')
+      return {0,
+              "Prefer \"(foo)\" over \"( foo )\", \"[x]\" over \"[ x ]\", "
+              "and \"{y}\" over \"{ y }\"."};
+
+    if (style.spaces_in_parens)
+      return {1,
+              "Prefer \"( foo )\" over \"(foo)\", "
+              "and \"{ y }\" over \"{y}\"."};
+
     return {0,
             "Prefer \"(foo)\" over \"( foo )\", \"[x]\" over \"[ x ]\", "
             "and \"{y}\" over \"{ y }\"."};
@@ -881,13 +897,27 @@ static WithReason<SpacingOptions> BreakDecisionBetween(
   }
 
   if ((left.TokenEnum() == TK_else) && (right.TokenEnum() == TK_begin)) {
-    return {SpacingOptions::kMustAppend,
-            "'else'-'begin' tokens should be together on one line."};
+    if (style.begin_end_style == BeginEndStyle::kAttach)
+      return {SpacingOptions::kMustAppend,
+              "'else'-'begin' tokens should be together on one line."};
+    else
+      return {SpacingOptions::kMustWrap,
+              "'else'-'begin' tokens should not be together on one line."};
   }
 
   if ((left.TokenEnum() == ')') && (right.TokenEnum() == TK_begin)) {
-    return {SpacingOptions::kMustAppend,
-            "')'-'begin' tokens should be together on one line."};
+    if (style.begin_end_style == BeginEndStyle::kAttach)
+      return {SpacingOptions::kMustAppend,
+              "')'-'begin' tokens should be together on one line."};
+    else
+      return {SpacingOptions::kMustWrap,
+              "')'-'begin' tokens should not be together on one line."};
+  }
+
+  if ((left.TokenEnum() == ':') && right.TokenEnum() == TK_begin) {
+    if (style.begin_end_style != BeginEndStyle::kAttach)
+      return {SpacingOptions::kMustWrap,
+              "':'-'begin' tokens should not be together on one line."};
   }
 
   if (left.TokenEnum() == verilog_tokentype::MacroCallCloseToEndLine) {

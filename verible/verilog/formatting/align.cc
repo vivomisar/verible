@@ -359,7 +359,15 @@ class ActualNamedPortColumnSchemaScanner : public VerilogColumnSchemaScanner {
       case NodeEnum::kParenGroup:
         // Second column starts at the open parenthesis.
         if (Context().DirectParentIs(NodeEnum::kActualNamedPort)) {
-          ReserveNewColumn(node, FlushLeft);
+          if (style_.align_port_parens_right) {
+            int idx = 0;
+            for (const auto &child : node.children()) {
+              ReserveNewColumnsForChildren(*child, FlushLeft, idx);
+              idx++;
+            }
+          } else {
+            ReserveNewColumn(node, FlushLeft);
+          }
         }
         break;
       default:

@@ -883,14 +883,33 @@ void TreeUnwrapper::SetIndentationsAndCreatePartitions(
     case NodeEnum::kClassDeclaration:
     case NodeEnum::kClassHeader:
     case NodeEnum::kInterfaceClassDeclaration:
-    case NodeEnum::kBegin:
-    case NodeEnum::kEnd:
     // case NodeEnum::kFork:  // TODO(fangism): introduce this node enum
     // case NodeEnum::kJoin:  // TODO(fangism): introduce this node enum
     case NodeEnum::kParBlock:
     case NodeEnum::kSeqBlock:
     case NodeEnum::kGenerateBlock: {
-      VisitIndentedSection(node, 0, PartitionPolicyEnum::kAlwaysExpand);
+      VisitIndentedSection(node, 0, PartitionPolicyEnum::kFitOnLineElseExpand);
+      break;
+    }
+
+    case NodeEnum::kBegin:
+    case NodeEnum::kEnd: {
+      const int indent =
+          style_.begin_end_style == BeginEndStyle::kBreakIndent
+              ? (style_.half_indent_begin ? style_.indentation_spaces / 2
+                                          : style_.indentation_spaces)
+              : 0;
+      VisitIndentedSection(node, indent,
+                           PartitionPolicyEnum::kFitOnLineElseExpand);
+      break;
+    }
+    case NodeEnum::kBlockItemStatementList: {
+      const int indent = style_.half_indent_begin
+                             ? style_.indentation_spaces
+                             : style_.indentation_spaces * 2;
+
+      VisitIndentedSection(node, indent,
+                           PartitionPolicyEnum::kTabularAlignment);
       break;
     }
 
@@ -1304,8 +1323,8 @@ void TreeUnwrapper::SetIndentationsAndCreatePartitions(
       }
       break;
     }
+      //
 
-    case NodeEnum::kBlockItemStatementList:
     case NodeEnum::kStatementList:
     case NodeEnum::kFunctionItemList:
     case NodeEnum::kCaseItemList:
@@ -1313,7 +1332,7 @@ void TreeUnwrapper::SetIndentationsAndCreatePartitions(
     case NodeEnum::kGenerateCaseItemList:
     case NodeEnum::kClassItems:
     case NodeEnum::kInterfaceClassItemList:
-    case NodeEnum::kModuleItemList:
+    //
     case NodeEnum::kGenerateItemList:
     // Aligns parameter, net/variable, and assignment declarations in packages.
     case NodeEnum::kPackageItemList:
@@ -1321,6 +1340,13 @@ void TreeUnwrapper::SetIndentationsAndCreatePartitions(
     case NodeEnum::kEnumNameList:
     case NodeEnum::kStructUnionMemberList: {
       const int indent = suppress_indentation ? 0 : style_.indentation_spaces;
+      VisitIndentedSection(node, indent,
+                           PartitionPolicyEnum::kTabularAlignment);
+      break;
+    }
+    case NodeEnum::kModuleItemList: {
+      const int indent =
+          style_.indent_inside_module ? style_.indentation_spaces : 0;
       VisitIndentedSection(node, indent,
                            PartitionPolicyEnum::kTabularAlignment);
       break;
@@ -1756,14 +1782,14 @@ static void ReshapeIfClause(const SyntaxTreeNode &node,
   }
 
   // Then fuse the 'begin' partition with the preceding 'if (...)'
-  auto &if_body_partition = partition.Children().back();
-  auto &begin_partition = if_body_partition.Children().front();
-  verible::MergeLeafIntoPreviousLeaf(&begin_partition);
-  partition.Value().SetPartitionPolicy(
-      if_body_partition.Value().PartitionPolicy());
+  // auto &if_body_partition = partition.Children().back();
+  // auto &begin_partition = if_body_partition.Children().front();
+  // verible::MergeLeafIntoPreviousLeaf(&begin_partition);
+  // partition.Value().SetPartitionPolicy(
+  //     if_body_partition.Value().PartitionPolicy());
   // if seq_block body was empty, that leaves only 'end', so hoist.
   // if if-header was flat, hoist that too.
-  FlattenOneChild(partition, verible::BirthRank(if_body_partition));
+  // FlattenOneChild(partition, verible::BirthRank(if_body_partition));
 }
 
 static void ReshapeElseClause(const SyntaxTreeNode &node,
@@ -1803,7 +1829,7 @@ static void ReshapeElseClause(const SyntaxTreeNode &node,
     return;
   }
 
-  verible::MergeLeafIntoNextLeaf(&else_partition);
+  // verible::MergeLeafIntoNextLeaf(&else_partition);
 }
 
 static void HoistOnlyChildPartition(TokenPartitionTree *partition) {
@@ -2944,8 +2970,8 @@ void TreeUnwrapper::ReshapeTokenPartitions(
       // Check body, for kSeqBlock, merge 'begin' with previous sibling
       if (const auto *tbody = GetProceduralTimingControlStatementBody(node);
           tbody != nullptr && NodeIsBeginEndBlock(*tbody)) {
-        verible::MergeConsecutiveSiblings(&partition, offsets[1] - 1);
-        VLOG(4) << "after merge siblings:\n" << partition;
+        // verible::MergeConsecutiveSiblings(&partition, offsets[1] - 1);
+        // VLOG(4) << "after merge siblings:\n" << partition;
       }
       break;
     }
@@ -3059,8 +3085,7 @@ void TreeUnwrapper::ReshapeTokenPartitions(
 
     case NodeEnum::kAlwaysStatement: {
       if (GetSubtreeAsNode(node, tag, node.size() - 1)
-              ->MatchesTagAnyOf({NodeEnum::kProceduralTimingControlStatement,
-                                 NodeEnum::kSeqBlock})) {
+              ->MatchesTag(NodeEnum::kProceduralTimingControlStatement)) {
         // Merge 'always' keyword with next sibling, and adjust subtree indent.
         verible::MergeLeafIntoNextLeaf(&partition.Children().front());
         verible::AdjustIndentationAbsolute(
